@@ -141,12 +141,18 @@ fun onPhotoRenderFailed()                       // → state=Error
 ### 1-3. 公開設定
 
 - 3 つのモジュールそれぞれに `maven-publish` の publication を設定する：`android-media-player`（View 版、artifactId は従来どおり）、`android-media-player-core`、`android-media-player-compose`。groupId は従来どおり `com.github.toyota-m2k`。共通の設定は `buildSrc` または convention plugin にまとめるか、当面はコピーで済ませる。
-- **JitPack の座標（フェーズ 0 で判明）。** 複数モジュール構成にすると、ルートの座標 `com.github.toyota-m2k:android-media-player:<tag>` は「全モジュールの集約」になる。そのため、**既存アプリがこの座標のままだと、View 版に加えて Compose 版とその依存（Compose 一式）まで入ってしまう。** 対応方法は次の 2 つ。
-  - (a) 既存アプリの依存を `com.github.toyota-m2k.android-media-player:libPlayer:<tag>` に書き換える（1 行の変更）。
-  - (b) Compose 版を別リポジトリに分ける。
+- **JitPack の座標（2026-12-22、コミット `472ed77c11` で確認済み）。** `jitpack.yml` の install はコメントアウトのままで、既定のビルドで 3 モジュールとも公開された（JitPack が報告したモジュール：`android-media-player`、`android-media-player-core`、`android-media-player-compose`）。
+  - モジュール単位の座標は `com.github.toyota-m2k.android-media-player:<artifactId>:<tag>`。**モジュール名は Gradle のプロジェクト名（`libPlayer`）ではなく artifactId**（`libPlayer` では 404）。
+    - View 版：`com.github.toyota-m2k.android-media-player:android-media-player:<tag>`
+    - core：`com.github.toyota-m2k.android-media-player:android-media-player-core:<tag>`
+    - Compose 版：`com.github.toyota-m2k.android-media-player:android-media-player-compose:<tag>`
+  - **ルートの座標 `com.github.toyota-m2k:android-media-player:<tag>` は集約 POM になり、その依存は core と Compose 版だけで、View 版を含まない。** View 版の artifactId がリポジトリ名と同じなので、集約 POM と重なって View 版が抜けるためと考えられる。計画時に心配していた「Compose 一式まで入る」よりも悪く、**既存アプリは座標を変えないとビルドできない**。
+  - 実際に、boodroid（import 追加済みのコピー）で確認した。
+    - バージョンだけ変えた場合（ルートの座標）：`VideoPlayerView` などが見つからず、コンパイルエラー。
+    - モジュール単位の座標に変えた場合：`assembleDebug` が成功。依存に入るのは View 版と core だけで、Compose 版は入らない。
+  - View 版の POM の `packaging` は `pom` になっているが、Gradle module metadata（`.module`）が AAR を指しているので、Gradle からの解決には問題ない（ローカル公開の POM も同じ）。
 
-  推奨は (a)。リリースノートと移行ガイドに明記する。「ソースを変更せずに通ること」という合格条件は、「依存の 1 行を書き換えるだけで通ること」に緩める。
-- **タグを切る前に、ブランチのスナップショット**（`com.github.toyota-m2k.android-media-player:libPlayer:<branch>-SNAPSHOT`）で、モジュール名と groupId が実際にどう解決されるかを確認する。モジュール名が Gradle のプロジェクト名（`libPlayer`）になるのか、artifactId（`android-media-player`）になるのかは、ドキュメントからは判断できなかった。`jitpack.yml` の install は現在コメントアウトされており、既定の `publishToMavenLocal` で全モジュールが公開されることも、あわせて確認する。
+  → **既存アプリは、依存の座標を View 版のモジュール単位の座標に書き換える（1 行の変更）。** 計画の (a) で確定。リリースノートと移行ガイドに、ルートの座標のままではビルドできないことを明記する。
 - GitHub Packages（`gradle-publish.yml`）では、それぞれの publication が指定どおりの座標で公開される。
 
 ### 1-4. 検証
@@ -194,7 +200,7 @@ fun onPhotoRenderFailed()                       // → state=Error
 
 **残作業**
 
-- JitPack のブランチスナップショットで、座標の解決を確認する（push が必要）。
+- ~~JitPack で座標の解決を確認する~~：済み（1-3 を参照）。
 - ~~スパイク用の変更の後始末~~：済み。`ComposeSpikeActivity` と INTERNET 権限を削除した（スパイクのコードはコミット `d1e85f0` に残っている）。
 - ~~`libPlayerCompose` の依存を `:libPlayerCore` に切り替え、publication を設定する~~：済み。artifactId は `android-media-player-compose`。core と compose-ui は `api` で公開する。
 
