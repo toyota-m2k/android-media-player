@@ -60,15 +60,13 @@ dependencies {
 
     implementation(project(path=":libPlayer"))
 
-    // Compose スパイク (ComposeSpikeActivity)
+    // Compose 版サンプル（フェーズ 2 で Activity を追加する）
     implementation(project(path=":libPlayerCompose"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.media3.exoplayer)
-    implementation(libs.media3.ui.compose)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

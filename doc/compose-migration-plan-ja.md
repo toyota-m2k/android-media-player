@@ -195,8 +195,8 @@ fun onPhotoRenderFailed()                       // → state=Error
 **残作業**
 
 - JitPack のブランチスナップショットで、座標の解決を確認する（push が必要）。
-- スパイク用の変更の後始末：sample app の INTERNET 権限と、exported の `ComposeSpikeActivity`。
-- `libPlayerCompose` の依存を `:libPlayer` から `:libPlayerCore` に切り替え、publication を設定する（フェーズ 2）。
+- ~~スパイク用の変更の後始末~~：済み。`ComposeSpikeActivity` と INTERNET 権限を削除した（スパイクのコードはコミット `d1e85f0` に残っている）。
+- ~~`libPlayerCompose` の依存を `:libPlayerCore` に切り替え、publication を設定する~~：済み。artifactId は `android-media-player-compose`。core と compose-ui は `api` で公開する。
 
 ## フェーズ 2：Compose 版 UI（`:libPlayerCompose`）
 
@@ -208,7 +208,7 @@ fun onPhotoRenderFailed()                       // → state=Error
 | Composable | View 版の対応部品 | 内容と要点 |
 |---|---|---|
 | `PlayerVideoSurface` | `ExoPlayerHost` の動画部分 | `PlayerSurface(player)`。`videoSize` からアスペクト比を決め、`rotation` を `graphicsLayer` で反映する。`player` が null の間（kill 中）の表示も扱う。 |
-| `PlayerPhotoView` | `ExoPlayerHost` の写真部分 | `PhotoContent.Bitmap` は `Image(bitmap.asImageBitmap())`、`PhotoContent.Uri` は画像ローダーで描く。描画が終わったら `onPhotoRendered`、失敗したら `onPhotoRenderFailed` を呼ぶ。`RefBitmap` の参照は `DisposableEffect` で保持し、解放する。 |
+| `PlayerPhotoView` | `ExoPlayerHost` の写真部分 | `PhotoContent.Decoded` は `Image(bitmap.asImageBitmap())`、`PhotoContent.ToLoad` は Coil 3 で描く。読み込めたら `onPhotoLoaded(source, w, h, bitmap)`、失敗したら `onPhotoLoadFailed(source)` を呼ぶ（View 版の `PhotoViewRenderer` と同じ規約）。`RefBitmap` の参照は `DisposableEffect` で保持し、解放する。 |
 | `Modifier.playerZoom(state)` | `UtManipulationTarget` / `SimpleManipulationTarget` | `detectTransformGestures` と `graphicsLayer` で実装する。`state` から `VisibleAreaParams` を計算する（`ExoPlayerHost.getVisibleAreaParams` の移植。SecureCamera が使っている）。 |
 | `PlayerHost` | `ExoPlayerHost` | 上の 3 つを組み合わせる。ロード中、エラー（`errorMessage`）のオーバーレイも含む。 |
 | `PlayerSlider` | `PlayerSlider`（901 行） | `Canvas` と `pointerInput` で書き直す。描くもの：再生位置、チャプターの区切り、無効チャプター、再生範囲（`playRange`）、マーカー、ロック状態。**Compose 版で最も工数がかかる部品。** |
@@ -219,8 +219,14 @@ fun onPhotoRenderFailed()                       // → state=Error
 
 ### 判断が必要な事項
 
-1. **画像ローダー（GIF アニメ用）。** 推奨は **Coil 3**（`coil-compose` と `coil-gif`）。Compose との統合が素直で、OkHttp も使える。Glide の Compose 統合を使う手もあるが、まだ成熟していない。Coil を選んだ場合、View 版と Compose 版で画像ローダーが別になる点は許容する。
-2. **アイコンリソース。** AGP の既定では R クラスが非推移的なので、View 版の `R.drawable.ic_*` を Compose 版からそのまま参照するには、Compose 版を View 版に依存させるしかなく、それでは分割の意味がない。推奨は、**ベクタードローアブルを Compose 版に複製する**こと（約 30 個の xml）。代わりに core に移すと、boodroid が参照している `lib.player.R.drawable.ic_*` が壊れる。
+1. **画像ローダー（GIF アニメ用）。** **決定：当面は Compose 版だけ Coil 3 を使う**（`coil-compose`、`coil-gif`、`coil-network-okhttp`）。View 版は Glide のままにする。
+   - minSdk 26 なので、GIF のデコーダーは API 28 以上で `AnimatedImageDecoder`、それ未満で `GifDecoder` を使い分ける。
+   - `cacheHint` は `memoryCacheKey` / `diskCacheKey` に、OkHttp は `OkHttpNetworkFetcherFactory` に対応させる。
+   - View 版を Coil に移して Glide を外すかどうかは、Compose 版で Coil の実績を積んでから別のマイナーバージョンで判断する。両方の UI を使うアプリには、その間 Glide と Coil の両方が入る。
+2. **アイコン。** **決定：Compose 版は `ImageVector` を使う。** View 版のベクタードローアブル（約 30 個の xml）を Kotlin の `ImageVector` 定義に変換し、`PlayerIcons.Play` のような形で Compose 版に持たせる。
+   - Compose 版は View 版に依存しないので、View 版の `R.drawable.ic_*` は参照できない。
+   - xml を core に移す案は採らない。boodroid が `io.github.toyota32k.lib.player.R.drawable.ic_play` / `ic_pause` / `ic_next` を PiP のボタンに使っており（`MainActivity.kt` 709〜735 行目）、R クラスは非推移的なので、移すとこの参照が壊れる。
+   - `ImageVector` なら R クラスにもリソースのマージにも関わらないので、View 版と同じ名前でも衝突しない。xml との二重管理にはなるが、アイコンはほとんど変わらないので許容する。
 3. **スナップショット（`CAPTURE_PLAYER`）。** `PlayerSurface` は内部の SurfaceView を公開していない。フェーズ 0 のスパイクで、取得できないことが分かった場合は、次のどちらかにする。
    - (a) `AndroidView(SurfaceView)` と `player.setVideoSurfaceView` で、独自の surface ラッパーを作る
    - (b) Compose 版では `FRAME_EXTRACTOR` だけに対応する
