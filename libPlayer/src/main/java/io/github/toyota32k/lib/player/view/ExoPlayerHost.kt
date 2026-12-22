@@ -30,6 +30,9 @@ import io.github.toyota32k.lib.player.TpLib
 import io.github.toyota32k.lib.player.databinding.V2VideoExoPlayerBinding
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.lib.player.model.VisibleAreaParams
+import io.github.toyota32k.lib.player.model.associatePlayerView
+import io.github.toyota32k.lib.player.model.attachPhotoView
+import io.github.toyota32k.lib.player.model.dissociatePlayerView
 import io.github.toyota32k.lib.player.model.isPhotoViewerEnabled
 import io.github.toyota32k.lib.player.view.ControlPanel.Companion.isAttrByParent
 import io.github.toyota32k.utils.FlowableEvent
@@ -165,7 +168,9 @@ class ExoPlayerHost @JvmOverloads constructor(context: Context, attrs: Attribute
                 straightInvisible(photoView)
                 inverseInvisible(exoPlayer)
             }
-            .conditional( model.playerModel.isPhotoViewerEnabled ) {
+            .conditionalAdd( model.playerModel.isPhotoViewerEnabled ) {
+                // 以前は IDisposable を破棄していなかったが、現在は photoContent を購読するため binder で dispose する
+                PhotoViewRenderer.registerOkHttpClient(context, model.okHttpClient)
                 model.playerModel.attachPhotoView(photoView)
             }
         combine(playerModel.videoSize, playerModel.rotation, rootViewSize, this::updateLayout).launchIn(scope)

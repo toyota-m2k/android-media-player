@@ -12,7 +12,7 @@ open class PlaylistPlayerModel (private val playerModel: IPlayerModel, private v
     private fun playbackCompleted():Boolean {
         return if(continuousPlay) {
             pause()
-            playlistHandler.commandNext.invoke()
+            playlistHandler.next()
             true
         } else {
             false

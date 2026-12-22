@@ -1,6 +1,5 @@
 package io.github.toyota32k.lib.player.model
 
-import io.github.toyota32k.binder.list.ObservableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlin.math.max
@@ -13,7 +12,7 @@ class PlaylistMediaFeed : IMediaFeed {
     override val currentSource = MutableStateFlow<IMediaSource?>(null)
     val currentIndexFlow by lazy { currentSource.map { if(it==null) -1 else videoSources.indexOf(it) } }
     val currentIndex get() = currentSource.value?.let { videoSources.indexOf(it) } ?: -1
-    private val videoSources = ObservableList<IMediaSource>()
+    private val videoSources = mutableListOf<IMediaSource>()
 
     private fun sourceAt(index:Int):IMediaSource? {
         return if(0<=index&&index<videoSources.size) {

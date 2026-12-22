@@ -2,23 +2,12 @@ package io.github.toyota32k.lib.player.model
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.view.View
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import com.bumptech.glide.Glide
-import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader
-import com.bumptech.glide.load.model.GlideUrl
-import io.github.toyota32k.binder.Binder
-import io.github.toyota32k.binder.clickReleaseBinding
-import io.github.toyota32k.binder.command.ICommand
-import io.github.toyota32k.binder.command.IUnitCommand
-import io.github.toyota32k.binder.command.LiteCommand
-import io.github.toyota32k.binder.command.LiteUnitCommand
-import io.github.toyota32k.binder.command.bindCommand
-import io.github.toyota32k.lib.player.R
 import io.github.toyota32k.lib.player.TpLib
+import io.github.toyota32k.lib.player.core.R
 import io.github.toyota32k.lib.player.common.TpFrameExtractor
 import io.github.toyota32k.lib.player.common.formatTime
 import io.github.toyota32k.lib.player.common.formatTimeMs
@@ -37,7 +26,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.Closeable
-import java.io.InputStream
 import java.lang.ref.WeakReference
 import kotlin.time.Duration
 
@@ -65,37 +53,22 @@ open class PlayerControllerModel(
     val counterInMs:Boolean,
     val snapshotSourceSelectable: Boolean,
     var snapshotSource: SnapshotSource,
-    val magnifySliderHandler:(suspend (RangedPlayModel?,duration:Long)->RangedPlayModel?)?
+    val magnifySliderHandler:(suspend (RangedPlayModel?,duration:Long)->RangedPlayModel?)?,
+    /**
+     * 写真の読み込み（View版は Glide）に使う OkHttpClient（Builder#customOkHttpClient で指定）。
+     * UI 側の画像ローダーに登録して使う。
+     */
+    val okHttpClient: OkHttpClient? = null,
 ) : Closeable, IUtPropOwner {
     companion object {
         val logger by lazy { UtLog("CPM", TpLib.logger) }
     }
-    data class RelativeSeek(val backward:Long, val forward:Long, val backwardRepeatInterval:Long, val forwardRepeatInterval:Long) {
-        fun bind(binder:Binder, seekCommand:ICommand<Boolean>, startCommand:ICommand<Boolean>, stopCommand: IUnitCommand, backButton: View, forwardButton:View) {
-            if (backwardRepeatInterval>0L) {
-                binder.clickReleaseBinding(backButton) { start->
-                    if (start) {
-                        startCommand.invoke(false)
-                    } else {
-                        stopCommand.invoke()
-                    }
-                }
-            } else {
-                binder.bindCommand(startCommand, backButton, false)
-            }
-            if (forwardRepeatInterval>0L) {
-                binder.clickReleaseBinding(forwardButton) { start->
-                    if (start) {
-                        startCommand.invoke(true)
-                    } else {
-                        stopCommand.invoke()
-                    }
-                }
-            } else {
-                binder.bindCommand(startCommand, forwardButton, true)
-            }
-        }
-    }
+
+    /**
+     * 相対シークの設定
+     * View版のボタンへのバインド（RelativeSeek#bind）は、:libPlayer の拡張関数として提供している。
+     */
+    data class RelativeSeek(val backward:Long, val forward:Long, val backwardRepeatInterval:Long, val forwardRepeatInterval:Long)
 
     enum class SnapshotSource(@param:StringRes val resId:Int) {
         // ExoPlayerのSurfaceView/TextureViewからキャプチャする。
@@ -295,14 +268,7 @@ open class PlayerControllerModel(
         @OptIn(UnstableApi::class)
         fun build():PlayerControllerModel {
             val context = mContext?.applicationContext ?: UtLib.applicationContext
-            mOkHttpClient?.apply {
-                // Glide.get().registry を使って、OkHttpUrlLoader を動的に登録
-                Glide.get(context).registry.replace(
-                    GlideUrl::class.java,
-                    InputStream::class.java,
-                    OkHttpUrlLoader.Factory(this)
-                )
-            }
+            // mOkHttpClient の画像ローダー（Glide）への登録は、UI 側（View版: PhotoViewRenderer）で行う。
             val playerModel = when {
                 mSupportChapter && mPlaylist!=null -> PlaylistChapterPlayerModel(context, coroutineScope, mPlaylist!!, mAutoPlay, mContinuousPlay, mCustomPhotoLoader, mHideChapterViewIfEmpty, mPhotoViewerOption, mDataSourceFactory)
                 mSupportChapter -> ChapterPlayerModel(context, coroutineScope, mHideChapterViewIfEmpty, mAutoPlay, mCustomPhotoLoader, mPhotoViewerOption, mDataSourceFactory)
@@ -329,7 +295,8 @@ open class PlayerControllerModel(
                 counterInMs = mCounterInMs,
                 snapshotSource = mSnapshotSource,
                 snapshotSourceSelectable = mSnapshotSourceSelectable,
-                magnifySliderHandler = mMagnifySliderHandler
+                magnifySliderHandler = mMagnifySliderHandler,
+                okHttpClient = mOkHttpClient,
             )
         }
     }
@@ -353,8 +320,6 @@ open class PlayerControllerModel(
     val hasPrevRange = MutableStateFlow(false)
     val volume: MutableStateFlow<Float> get() = playerModel.volume  // 0-100
     val mute: MutableStateFlow<Boolean> get() = playerModel.mute
-    val commandVolume = LiteUnitCommand()
-    val commandChangeRange = LiteCommand(::changeRange)
 //    val isCurrentSourcePhoto: Flow<Boolean> = playerModel.currentSource.map { playerModel.isPhotoViewerEnabled && it?.isPhoto==true }
 
     interface IScreenshotSource {
@@ -378,7 +343,13 @@ open class PlayerControllerModel(
         }
     }
 
-    private fun changeRange(next:Boolean) {
+    // region Operations
+    // View版の command* プロパティ（commandPlay など）は、これらのメソッドを呼ぶ拡張プロパティとして :libPlayer で提供している。
+
+    /**
+     * 範囲再生で、次（next=true）または前（next=false）の範囲に移動する
+     */
+    fun changeRange(next:Boolean) {
         val rvm = rangePlayModel.value ?: return
         val range = if(next) {
             rvm.next()
@@ -392,7 +363,10 @@ open class PlayerControllerModel(
         hasPrevRange.mutable.value = rvm.hasPrevious
     }
 
-    private fun seekRelative(forward:Boolean, s:RelativeSeek?) {
+    /**
+     * RelativeSeek の設定に従って相対シークする
+     */
+    fun seekRelative(forward:Boolean, s:RelativeSeek?) {
         if(s==null) return
         if(forward) {
             if(s.forward>0L) {
@@ -409,7 +383,11 @@ open class PlayerControllerModel(
         }
     }
 
-    private fun startFrameStepping(forward:Boolean, s: RelativeSeek?) {
+    /**
+     * RelativeSeek の設定に従ってコマ送り（ボタン長押し中の連続シーク）を開始する
+     * 終了は stopFrameStepping()
+     */
+    fun startFrameStepping(forward:Boolean, s: RelativeSeek?) {
         if(s==null) return
         if(forward) {
             playerModel.startFrameStepping(true, s.forward, s.forwardRepeatInterval)
@@ -418,26 +396,19 @@ open class PlayerControllerModel(
         }
     }
 
+    fun stopFrameStepping() {
+        playerModel.stopFrameStepping()
+    }
+
     private val _lockSliderFlow = MutableStateFlow(initialEnableSliderLock)
     val lockSlider = _lockSliderFlow.map {enableSliderLock && it}
-    val commandPlay = LiteUnitCommand(playerModel::play)
-    val commandPause = LiteUnitCommand(playerModel::stop)
 
-    val commandSeekLarge = LiteCommand<Boolean> { seekRelative(it, seekLarge) }
-    val commandSeekMedium = LiteCommand<Boolean> { seekRelative(it, seekMedium) }
-    val commandSeekSmall = LiteCommand<Boolean> { seekRelative(it, seekSmall) }
-
-    val commandStartFrameStepLarge = LiteCommand<Boolean> { startFrameStepping(it, seekLarge) }
-    val commandStartFrameStepMedium = LiteCommand<Boolean> { startFrameStepping(it, seekMedium) }
-    val commandStartFrameStepSmall = LiteCommand<Boolean> { startFrameStepping(it, seekSmall) }
-    val commandStopFrameStep = LiteUnitCommand { playerModel.stopFrameStepping() }
-
-    val commandFullscreen = LiteUnitCommand { setWindowMode(WindowMode.FULLSCREEN) }
-    val commandPinP = LiteUnitCommand { setWindowMode(WindowMode.PINP) }
-    val commandCollapse = LiteUnitCommand { setWindowMode(WindowMode.NORMAL) }
-    val commandSnapshot = LiteUnitCommand(::snapshot)
-    val commandRotate = LiteCommand<Rotation> { playerModel.rotate(it) }
-    val commandLockSlider = LiteUnitCommand { _lockSliderFlow.value = !_lockSliderFlow.value }
+    /**
+     * スライダーのロック／アンロックを切り替える
+     */
+    fun toggleSliderLock() {
+        _lockSliderFlow.value = !_lockSliderFlow.value
+    }
 
     // endregion
 
@@ -515,7 +486,10 @@ open class PlayerControllerModel(
         }
     }
 
-    private fun snapshot() {
+    /**
+     * スナップショットを撮って snapshotHandler に渡す（supportSnapshot() を指定したときのみ有効）
+     */
+    fun snapshot() {
         val handler = snapshotHandler ?: return
         val src = playerModel.currentSource.value ?: return
         playerModel.pause()

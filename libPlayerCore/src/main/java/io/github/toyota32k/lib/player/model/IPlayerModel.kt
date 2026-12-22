@@ -2,13 +2,7 @@ package io.github.toyota32k.lib.player.model
 
 import android.app.Application
 import android.util.Size
-import android.widget.ImageView
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerNotificationManager
-import androidx.media3.ui.PlayerView
-import io.github.toyota32k.binder.command.IUnitCommand
-import io.github.toyota32k.utils.IDisposable
+import androidx.media3.exoplayer.ExoPlayer
 import io.github.toyota32k.utils.android.RefBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,11 +50,16 @@ interface IPlayerModel : AutoCloseable {
     fun stopFrameStepping()
 
 
-    fun associatePlayerView(playerView: PlayerView)
-    fun dissociatePlayerView(playerView: PlayerView)
+    /**
+     * ExoPlayer のインスタンス
+     * killPlayer() で null になり、revivePlayer() で新しいインスタンスがセットされる。
+     * UI（View版: PlayerView、Compose版: PlayerSurface など）は、これを購読して Player を関連付ける。
+     *
+     * View版の associatePlayerView / dissociatePlayerView / associateNotificationManager は、
+     * :libPlayer の拡張関数として提供している。
+     */
+    val exoPlayer: StateFlow<ExoPlayer?>
 
-    @OptIn(UnstableApi::class)
-    fun associateNotificationManager(manager: PlayerNotificationManager)
     fun onPlaybackCompleted()
 
 
@@ -96,8 +95,26 @@ interface IPlayerModel : AutoCloseable {
 //    fun enablePhotoViewer(duration: Duration)
     val shownBitmap: StateFlow<RefBitmap?>
 
-    // ExoPlayerHost から呼ぶ
-    fun attachPhotoView(photoView: ImageView) : IDisposable
+    /**
+     * 表示すべき写真の内容
+     * UI はこれを購読して描画する。描画方法は UI 側の責務（View版は ImageView + Glide）。
+     * View版の attachPhotoView(ImageView) は、:libPlayer の拡張関数として提供している。
+     */
+    val photoContent: StateFlow<PhotoContent>
+
+    /**
+     * PhotoContent.ToLoad を UI 側で読み込み終えたときに、UI から呼ぶ。
+     * @param source    読み込んだソース（currentSource と異なる場合は無視される）
+     * @param width     画像の幅
+     * @param height    画像の高さ
+     * @param bitmap    スナップショット用の Bitmap（UI 側が保持し続けるものとは別のインスタンスを渡すこと）
+     */
+    fun onPhotoLoaded(source: IMediaSource, width: Int, height: Int, bitmap: RefBitmap?)
+
+    /**
+     * PhotoContent.ToLoad の読み込みに失敗したときに、UI から呼ぶ。
+     */
+    fun onPhotoLoadFailed(source: IMediaSource)
 
     val currentSourceType: StateFlow<String?> // get() = currentSource.map { it?.type }.stateIn(scope, SharingStarted.Lazily,null)
     val isCurrentSourcePhoto: StateFlow<Boolean> // get
@@ -138,18 +155,24 @@ interface IPlayerModel : AutoCloseable {
     // endregion
 }
 
+/**
+ * View版の commandNext / commandPrev は、:libPlayer の拡張プロパティとして提供している。
+ */
 interface IPlaylistHandler {
-    val commandNext: IUnitCommand
-    val commandPrev: IUnitCommand
+    fun next()
+    fun previous()
 
     val hasPrevious:StateFlow<Boolean>
     val hasNext:StateFlow<Boolean>
 }
 
+/**
+ * View版の commandNextChapter / commandPrevChapter は、:libPlayer の拡張プロパティとして提供している。
+ */
 interface  IChapterHandler {
     val hideChapterViewIfEmpty:Boolean
-    val commandNextChapter: IUnitCommand
-    val commandPrevChapter: IUnitCommand
+    fun nextChapter()
+    fun prevChapter()
 }
 
 /**

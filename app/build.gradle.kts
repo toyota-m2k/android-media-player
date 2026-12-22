@@ -2,13 +2,14 @@ import com.android.build.api.dsl.ApplicationExtension
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 configure<ApplicationExtension> {
     namespace = "io.github.toyota32k.android.media.player"
     compileSdk {
-        version = release(37)
-        compileSdkMinor = 1
+        // Compose 1.13 は 37.1 以上を要求する。compileSdkMinor = 1 では 37.0 のままになるため minorApiLevel で指定する。
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -29,6 +30,7 @@ configure<ApplicationExtension> {
     }
     buildFeatures {
         viewBinding = true
+        compose = true
     }
 
     compileOptions {
@@ -57,6 +59,16 @@ dependencies {
 
 
     implementation(project(path=":libPlayer"))
+
+    // Compose スパイク (ComposeSpikeActivity)
+    implementation(project(path=":libPlayerCompose"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui.compose)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -32,6 +32,27 @@ import io.github.toyota32k.lib.player.model.IPlaylistHandler
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
 import io.github.toyota32k.lib.player.model.RangedPlayModel
 import io.github.toyota32k.lib.player.model.Rotation
+import io.github.toyota32k.lib.player.model.commandPlay
+import io.github.toyota32k.lib.player.model.commandPause
+import io.github.toyota32k.lib.player.model.commandLockSlider
+import io.github.toyota32k.lib.player.model.commandVolume
+import io.github.toyota32k.lib.player.model.bind
+import io.github.toyota32k.lib.player.model.commandSeekLarge
+import io.github.toyota32k.lib.player.model.commandSeekMedium
+import io.github.toyota32k.lib.player.model.commandSeekSmall
+import io.github.toyota32k.lib.player.model.commandStartFrameStepLarge
+import io.github.toyota32k.lib.player.model.commandStartFrameStepMedium
+import io.github.toyota32k.lib.player.model.commandStartFrameStepSmall
+import io.github.toyota32k.lib.player.model.commandStopFrameStep
+import io.github.toyota32k.lib.player.model.commandFullscreen
+import io.github.toyota32k.lib.player.model.commandSnapshot
+import io.github.toyota32k.lib.player.model.commandPinP
+import io.github.toyota32k.lib.player.model.commandCollapse
+import io.github.toyota32k.lib.player.model.commandRotate
+import io.github.toyota32k.lib.player.model.commandNext
+import io.github.toyota32k.lib.player.model.commandPrev
+import io.github.toyota32k.lib.player.model.commandNextChapter
+import io.github.toyota32k.lib.player.model.commandPrevChapter
 import io.github.toyota32k.utils.android.StyledAttrRetriever
 import io.github.toyota32k.utils.android.activity
 import io.github.toyota32k.utils.lifecycle.ConstantLiveData
@@ -201,7 +222,9 @@ class ControlPanel @JvmOverloads constructor(context: Context, attrs: AttributeS
                         if (duration < RangedPlayModel.MIN_DURATION) return@LiteUnitCommand
                         model.playerModel.scope.launch {
                             val before = model.rangePlayModel.value
-                            val after = model.magnifySliderHandler(before, duration)
+                            // PlayerControllerModel が別モジュール（core）になったため smart cast できない
+                            val handler = model.magnifySliderHandler ?: return@launch
+                            val after = handler(before, duration)
                             if (before!=after) {
                                 model.setRangePlayModel(after)
                             }

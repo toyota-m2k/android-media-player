@@ -8,12 +8,6 @@
 
 package io.github.toyota32k.lib.player.common
 
-import android.content.Context
-import android.content.ContextWrapper
-import android.util.Size
-import android.view.View
-import android.view.ViewGroup
-import androidx.fragment.app.FragmentActivity
 import io.github.toyota32k.lib.player.TpLib
 import java.text.SimpleDateFormat
 import java.util.*
@@ -60,42 +54,8 @@ import java.util.*
 //    }
 //}
 
-@Suppress("unused")
-fun View.measureAndGetSize() :Size {
-    this.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-    return Size(this.measuredWidth, this.measuredHeight)
-}
-
-fun View.setMargin(left:Int, top:Int, right:Int, bottom:Int) {
-    val p = layoutParams as? ViewGroup.MarginLayoutParams
-    if(null!=p) {
-        p.setMargins(left, top, right, bottom)
-        layoutParams = p
-    }
-
-}
-
-fun View.getActivity(): FragmentActivity? {
-    var ctx = this.context
-    while (ctx is ContextWrapper) {
-        if (ctx is FragmentActivity) {
-            return ctx
-        }
-        ctx = ctx.baseContext
-    }
-    return null
-}
-
-fun Context.getActivity():FragmentActivity? {
-    var ctx = this
-    while (ctx is ContextWrapper) {
-        if (ctx is FragmentActivity) {
-            return ctx
-        }
-        ctx = ctx.baseContext
-    }
-    return null
-}
+// View.measureAndGetSize / View.setMargin / View.getActivity / Context.getActivity は
+// View に依存するため、View版モジュール (:libPlayer) の TpViewUtils.kt に移動した（パッケージは同じ）。
 
 //fun Context.dp2px(dp:Float) : Float {
 //    return resources.displayMetrics.density * dp

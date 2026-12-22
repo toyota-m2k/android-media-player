@@ -1,6 +1,5 @@
 package io.github.toyota32k.lib.player.model.option
 
-import io.github.toyota32k.binder.command.LiteUnitCommand
 import io.github.toyota32k.lib.player.model.IChapter
 import io.github.toyota32k.lib.player.model.IChapterHandler
 import io.github.toyota32k.lib.player.model.IChapterList
@@ -22,8 +21,6 @@ class ChapterHandlerImpl(
 //    override var disabledRanges:List<Range>? = null
 //        private set
 
-    override val commandNextChapter = LiteUnitCommand(::nextChapter)
-    override val commandPrevChapter = LiteUnitCommand(::prevChapter)
 
 
 //    private suspend fun onSourceChanged(src: IMediaSource?) {
@@ -43,7 +40,7 @@ class ChapterHandlerImpl(
 //        playerModel.seekTo(chapter.position)
 //    }
 
-    private fun nextChapter() {
+    override fun nextChapter() {
 //        seekToChapter { chapterList, current ->
 //            chapterList.next(current)
 //        }
@@ -52,7 +49,7 @@ class ChapterHandlerImpl(
         playerModel.seekTo(pos)
     }
 
-    private fun prevChapter() {
+    override fun prevChapter() {
         val chapterList = playerModel.chapterList.value ?: return
         val current = playerModel.currentPosition
         val pos = if (playerModel.isPlaying.value) {

@@ -1,15 +1,9 @@
 package io.github.toyota32k.lib.player.model
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.util.Size
-import android.widget.ImageView
 import androidx.annotation.OptIn
-import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -22,22 +16,13 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.PlayerNotificationManager
-import androidx.media3.ui.PlayerView
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.signature.ObjectKey
 import io.github.toyota32k.lib.player.TpLib
 import io.github.toyota32k.lib.player.common.formatTimeMs
 import io.github.toyota32k.logger.UtLog
 import io.github.toyota32k.utils.FlowableEvent
-import io.github.toyota32k.utils.GenericDisposable
-import io.github.toyota32k.utils.IDisposable
 import io.github.toyota32k.utils.IUtPropOwner
 import io.github.toyota32k.utils.UtManualIncarnateResetableValue
-import io.github.toyota32k.utils.android.RefBitmap.Companion.toRef
+import io.github.toyota32k.utils.android.RefBitmap
 import io.github.toyota32k.utils.android.RefBitmapFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +43,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.time.Duration
@@ -117,8 +101,11 @@ open class BasicPlayerModel(
     // ExoPlayerのリスナー
     private val listener =  PlayerListener()
 
-    // PlayerNotificationManager
-    private var playerNotificationManager: PlayerNotificationManager? = null
+    /**
+     * ExoPlayer のインスタンス（UI が購読して Player を関連付ける）
+     * resetablePlayer の onIncarnate（コンストラクタ内で呼ばれる）から設定するため、resetablePlayer より前に宣言すること。
+     */
+    final override val exoPlayer: StateFlow<ExoPlayer?> = MutableStateFlow(null)
 
     // Volume Control
     final override val volume = MutableStateFlow(1f)
@@ -142,13 +129,14 @@ open class BasicPlayerModel(
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build().apply {
                     addListener(listener)
-                    playerNotificationManager?.setPlayer(this)
                     this@BasicPlayerModel.volume.value = this.volume
                     this@BasicPlayerModel.mute.value = false
+                    this@BasicPlayerModel.exoPlayer.mutable.value = this
                 }
         },
         onReset = { player->
-            playerNotificationManager?.setPlayer(null)
+            // UI（PlayerView/PlayerNotificationManager など）が player を手放せるよう、release前に null を通知する
+            exoPlayer.mutable.value = null
             player.removeListener(listener)
             player.release()
         }
@@ -206,8 +194,11 @@ open class BasicPlayerModel(
     /**
      * Photo Viewer
      */
-    private var photoViewRef: WeakReference<ImageView>? = null
     override val shownBitmap: RefBitmapFlow = RefBitmapFlow()
+    override val photoContent: StateFlow<PhotoContent> = MutableStateFlow(PhotoContent.None)
+    // UI 側の読み込み（PhotoContent.ToLoad）が完了したソース。
+    // 画面回転などで UI が再読み込みしたときに、スライドショーのタイマーを再始動しないために使う。
+    private var photoLoadedSource: IMediaSource? = null
 
     /**
      * 動画の全再生時間
@@ -332,12 +323,15 @@ open class BasicPlayerModel(
     }
 
     private fun unloadPhoto() {
-        photoViewRef?.get()?.setImageBitmap(null)
+        photoLoadedSource = null
+        photoContent.mutable.value = PhotoContent.None
         shownBitmap.value = null
     }
 
     private suspend fun loadPhoto(src:IMediaSource) {
-        val photoView = photoViewRef?.get() ?: return
+        // 以前は ImageView が attach されていなければ何もしなかったが、
+        // 現在は UI の有無に関係なく photoContent を更新し、UI は attach 時にそれを描画する。
+        photoLoadedSource = null
         // state.mutable.value = PlayerState.Loading
         // PhotoLoader （カスタムローダーがセットされていなければデフォルトのローダーを使用）
         val loader = customPhotoLoader ?: IPhotoLoader.defaultLoader
@@ -352,100 +346,60 @@ open class BasicPlayerModel(
 
         val bitmap = info.bitmap
         if (bitmap!=null) {
-            // PhotoLoader が Bitmapを返したら、Glideは使わない
+            // PhotoLoader が Bitmapを返したら、そのまま表示する（UI 側のローダーは使わない）
             videoSize.mutable.value = Size(bitmap.width, bitmap.height)
             state.mutable.value = PlayerState.Ready
-            photoView.setImageBitmap(bitmap.bitmap)
+            // 先に shownBitmap で参照を確保してから UI に通知する（UI が受け取った時点で Bitmap が有効であることを保証）
             shownBitmap.value = bitmap
+            photoContent.mutable.value = PhotoContent.Decoded(src, bitmap)
             return
         }
 
-        val hash = info.cacheHint
-        val context = photoView.context
-//        val currentDrawable = photoView.drawable
-        Glide.with(context)
-            // このコードは無意味 ... asGif()が返す RequestBuilder<GifDrawable> が使われない
-//            .apply {
-//                if (src.type == "gif") {
-//                    asGif()
-//                }
-//            }
-            // やるなら、こんな実装 ... だが、Claude は、Glide が自動的に判別してくれる、と言っているし、
-            // 実際、↑のコードでも動作していたから、コメントアウトしておく。
-//            .run {
-//                if (src.type == "gif") {
-//                    asGif().load(src.uri) as RequestBuilder<Drawable>
-//                } else load(src.uri)
-//            }
-            .load(src.uri)
-            // 次画像のロード中は直前画像を保持して、黒フラッシュを防ぐ
-            // これをやると、デバイス回転時に currentDrawableが Glideによってrecycleされて強制終了することがある。
-            // Glideは GIF (AnimationGIF)の表示専用とし、それ以外(JPG/PNG)は、OS標準APIで展開することで、blackout問題を回避する。
-//            .placeholder(currentDrawable)
-//            .fallback(currentDrawable)
-//            .error(currentDrawable)
-            .dontAnimate()
-            .listener(object : RequestListener<Drawable> {
-                override fun onLoadFailed(
-                    e: GlideException?,
-                    model: Any?,
-                    target: com.bumptech.glide.request.target.Target<Drawable?>,
-                    isFirstResource: Boolean
-                ): Boolean {
-                    logger.error("Failed to load image: ${e?.message}")
-                    unloadPhoto()
-                    state.mutable.value = PlayerState.Error
-                    if (isPhotoViewerEnabled) {
-                        CoroutineScope(Dispatchers.Main).launch {
-                            delay(1.seconds)
-                            if (src == currentSource.value && isPhotoPlaying.value) {
-                                ended.value = true
-                            }
-                        }
-                    }
-                    return false
+        // UI 側の既定のローダー（View版は Glide）で読み込んでもらう。
+        // 結果は onPhotoLoaded / onPhotoLoadFailed で通知される。
+        // Glide の使い方（GIFアニメ専用にしている理由、placeholder を使わない理由など）は、View版の PhotoViewRenderer を参照。
+        shownBitmap.value = null
+        photoContent.mutable.value = PhotoContent.ToLoad(src, photoSizeOption, info.cacheHint)
+    }
+
+    /**
+     * PhotoContent.ToLoad の読み込み完了（UI から呼ばれる）
+     */
+    override fun onPhotoLoaded(source: IMediaSource, width: Int, height: Int, bitmap: RefBitmap?) {
+        if (source != currentSource.value) {
+            bitmap?.release()
+            return
+        }
+        videoSize.mutable.value = Size(width, height)
+        state.mutable.value = PlayerState.Ready
+        shownBitmap.value = bitmap
+        if (photoLoadedSource == source) {
+            // 画面回転などで UI が同じ写真を読み込み直しただけなので、スライドショーのタイマーは再始動しない
+            return
+        }
+        photoLoadedSource = source
+        if (isPhotoViewerEnabled) {
+            startSlideShow(source)
+        }
+    }
+
+    /**
+     * PhotoContent.ToLoad の読み込み失敗（UI から呼ばれる）
+     */
+    override fun onPhotoLoadFailed(source: IMediaSource) {
+        if (source != currentSource.value) return
+        logger.error("Failed to load image: ${source.uri}")
+        photoLoadedSource = null
+        shownBitmap.value = null
+        state.mutable.value = PlayerState.Error
+        if (isPhotoViewerEnabled) {
+            CoroutineScope(Dispatchers.Main).launch {
+                delay(1.seconds)
+                if (source == currentSource.value && isPhotoPlaying.value) {
+                    ended.value = true
                 }
-                override fun onResourceReady(
-                    resource: Drawable,
-                    model: Any,
-                    target: com.bumptech.glide.request.target.Target<Drawable?>?,
-                    dataSource: com.bumptech.glide.load.DataSource,
-                    isFirstResource: Boolean
-                ): Boolean {
-                    // ロードが成功した場合の処理
-                    val width = resource.intrinsicWidth
-                    val height = resource.intrinsicHeight
-                    videoSize.mutable.value = Size(width, height)
-                    state.mutable.value = PlayerState.Ready
-//                    shownBitmap.value = resource.toBitmap().toRef().apply {
-//                        // Glide が Bitmap を保持しているので外部でrecycleすると状態異常を起こす
-//                        // これを防ぐため、Glideで作成したBitmapは、参照カウンタを常に１以上に保つ
-//                        addRef()
-//                    }
-                    shownBitmap.value = if (resource is BitmapDrawable) {
-                        resource.bitmap.let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.toRef()
-                    } else {
-                        resource.toBitmap().toRef()   // GIF などは新しく作られた Bitmap なので自分のもの
-                    }
-                    if (isPhotoViewerEnabled) {
-                        startSlideShow(src)
-                    }
-                    return false // falseを返すと、Glideが通常通りImageViewに画像を表示します
-                }
-            })
-            .run {
-                when (photoSizeOption) {
-                    PhotoSizeOption.Original -> override(com.bumptech.glide.request.target.Target.SIZE_ORIGINAL)
-                    PhotoSizeOption.FitToImageView -> override(photoView.width, photoView.height)
-                    PhotoSizeOption.LimitByScreen -> override(context.resources.displayMetrics.run { max(widthPixels, heightPixels) }, context.resources.displayMetrics.run { max(widthPixels, heightPixels) })
-                }
-            }.run {
-                if (hash!=null) {
-                    signature(ObjectKey(hash))
-                } else this
             }
-            .diskCacheStrategy(DiskCacheStrategy.NONE)
-            .into(photoView)
+        }
     }
 
     override fun setPlayRange(range: Range?) {
@@ -776,28 +730,8 @@ open class BasicPlayerModel(
         get() = runOnPlayer(0L) { currentPosition }
 
 
-    /**
-     * View （PlayerView）に Playerを関連付ける
-     */
-    override fun associatePlayerView(playerView: PlayerView) {
-        withPlayer { player ->
-            playerView.player = player
-        }
-    }
-
-    override fun dissociatePlayerView(playerView: PlayerView) {
-        playerView.player = null
-    }
-
-    /**
-     * バックグラウンド再生（PlayerNotificationManager）対応用
-     */
-    override fun associateNotificationManager(manager: PlayerNotificationManager) {
-        playerNotificationManager = manager
-        withPlayer { player ->
-            manager.setPlayer(player)
-        }
-    }
+    // PlayerView / PlayerNotificationManager への関連付けは、exoPlayer を使って UI 側で行う。
+    // （View版: :libPlayer の associatePlayerView / dissociatePlayerView / associateNotificationManager 拡張関数）
 
     // endregion
 
@@ -975,14 +909,7 @@ open class BasicPlayerModel(
 //        photoSlideShowModel.setSlideShowDuration(duration)
 //    }
 
-    @SuppressLint("CheckResult")
-    override fun attachPhotoView(photoView: ImageView): IDisposable {
-        photoViewRef = WeakReference(photoView)
-        photoView.setImageBitmap(shownBitmap.value?.bitmapOrNull)
-        return GenericDisposable {
-            photoViewRef = null
-        }
-    }
+    // ImageView への描画は UI 側で行う（View版: :libPlayer の attachPhotoView 拡張関数）
 
     // endregion
 

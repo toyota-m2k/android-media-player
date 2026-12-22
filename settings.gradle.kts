@@ -22,7 +22,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "android-media-player"
+include(":libPlayerCore")
 include(":libPlayer")
+include(":libPlayerCompose")
 if (System.getenv("JITPACK") == null) {
     include(":app")
 }
