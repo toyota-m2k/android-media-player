@@ -21,6 +21,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Compose 版プレーヤーのサンプル（ランチャーに "Compose Player" として並ぶ） -->
+        <activity
+            android:name=".ComposePlayerActivity"
+            android:exported="true"
+            android:label="Compose Player"
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

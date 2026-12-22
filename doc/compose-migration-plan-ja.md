@@ -246,6 +246,40 @@ fun onPhotoRenderFailed()                       // → state=Error
 - 回転（構成変更）の前後で、再生位置、拡大状態、写真の表示が保たれることを確認する。
 - `PlayerSlider` の座標計算（位置 ↔ 時間、チャプター区間）は純粋な関数に切り出して、unit test を書く。
 
+### フェーズ 2 の結果（2026-12-22、ブランチ `spike/compose`、未コミット）
+
+**実装したもの**（`libPlayerCompose/src/main/java/io/github/toyota32k/lib/player/compose/`）
+
+| ファイル | 内容 |
+|---|---|
+| `PlayerIcons.kt` | View 版の `ic_*.xml`（`ic_slider_thumb` 以外の 28 個）を `ImageVector` に変換したもの。 |
+| `PlayerVideoSurface.kt` | `AndroidView(TextureView)` と `setVideoTextureView`。`IScreenshotSource` を実装し、`TextureView.getBitmap()` でスナップショットを取る。 |
+| `PlayerPhotoView.kt` | `Decoded` は `Image`、`ToLoad` は Coil 3 の `AsyncImage`。`onPhotoLoaded` / `onPhotoLoadFailed` を呼ぶ。 |
+| `PlayerZoomState.kt` | ピンチ拡大とパンの状態（`rememberSaveable`）、`Modifier.playerZoomGestures`、`visibleAreaParams`。 |
+| `PlayerHost.kt` | 上の 3 つを組み合わせる。回転、ロード中とエラーの表示、スナップショット元の登録を含む。 |
+| `PlayerSliderGeometry.kt` | スライダーの座標計算（純粋関数）。unit test は `src/test` の `PlayerSliderGeometryTest`（7 件）。 |
+| `PlayerSlider.kt` | `Canvas` と `pointerInput` による再実装。配色（`PlayerSliderColors`）と寸法（`PlayerSliderDimensions`）の既定値は View 版の `amp*` 属性の既定値に合わせた。`IMutableChapterList` の変更に追随する。 |
+| `SliderPanel.kt` / `VolumePanel.kt` / `ControlPanel.kt` / `VideoPlayer.kt` | View 版の同名の部品に対応する。ボタンの並びと表示・有効の条件は View 版と同じ。 |
+
+**決定・変更した点**
+
+- **動画の描画は TextureView にした**（判断事項 3 の (a) を SurfaceView ではなく TextureView で実装）。View 版と同じく、SurfaceView は回転できないため。スナップショットは PixelCopy ではなく `TextureView.getBitmap()` で取れる。
+- **Coil は 3.4.0 に固定する。** 3.5.0 以降は kotlin-stdlib 2.4 以上を要求し（3.7.0 は 2.5.0 を引き込む）、AGP 9.5.3 同梱の Kotlin 2.2 コンパイラーでは metadata を読めずにビルドが失敗する。Kotlin を上げるときに見直す。
+- **リピート間隔 0 の相対シークボタン**は、Compose 版ではクリックで 1 回だけシークする。View 版（`RelativeSeek.bind`）はこの場合もクリックで `startFrameStepping` を呼んでおり、停止されないまま末尾までコマ送りを続ける（分割前からの挙動）。View 版の修正は別途判断する。
+- `model.volume` の値の範囲は 0〜1（コメントの「0-100」は誤り）。`VolumePanel` は 0〜1 で扱う。
+
+**実機での確認**（SM-X710 / Android 16、サンプルの `ComposePlayerActivity`）
+
+- 動画の表示（縦長動画のアスペクト比）、再生・一時停止、回転、TextureView からのスナップショット、Activity 再生成後の再生継続：PASS
+- 写真（Decoded、Coil の ToLoad）の表示と再生成：PASS
+- スライダー：タップとドラッグでのシーク、ロック中は操作不可、ロック解除、チャプターのマーカーと区切り線、無効チャプター（レールを消して細線）、再生済み部分の色：PASS
+- 無効チャプターに達したら末尾までスキップして停止する：PASS
+- シークボタン：クリックで +3 秒、長押しで連続コマ送り（離すと停止）：PASS
+- 音量パネル：音量変更、ミュート（両方のアイコンが切り替わる）、パネル外タップで閉じる：PASS
+- スナップショット方式のメニュー（長押し）、Extract Frame で元解像度（720x1608）の画像：PASS
+- 再生成後もチャプターが保たれる：PASS
+- 未確認：ピンチ拡大（adb でマルチタッチができない）、GIF アニメ、`visibleAreaParams`、拡大スライダー（2 分以上の動画が必要）、プレイリストの前後ボタン、全画面 / PiP（サンプルで未設定）、ボタン列の縮小表示（タブレットでは幅が足りる）
+
 **完了したら 5.1.0 としてリリースする**（Compose 版を追加）。
 
 ## フェーズ 3：整理と移行
