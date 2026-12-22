@@ -295,6 +295,7 @@ fun onPhotoRenderFailed()                       // → state=Error
 - boodroid の MainActivity のプレーヤーを Compose 版（`VideoPlayer`）に置き換えた（`ComposeView` を既存のレイアウトに埋め込む形。ジェスチャーは従来の `UtScaleGestureManager` と同じ操作にした）。その過程で次の 2 件を修正し、**5.0.1** としてリリースした。
   - `PlayerHost`：`LinearLayout` の `layout_weight` で、`ComposeView` が高さ無制限（UNSPECIFIED）で測られると、`Constraints` で表せないサイズになって例外が出ていた。無制限のときは最小値を使うようにした。
   - `PlayerZoomState`：拡大していないのに、上・左方向にドラッグすると `isZoomed` が true になっていた（-0.0 が `Offset.Zero` と一致しない、フィット計算の誤差で 1px 未満の余りが出る、の 2 つが原因）。`clampOffset` で両方を吸収するようにした。
+- 利用側（boodroid、android-media-editor、android-camera）のほとんどが、プレーヤー上のフリックを `UtScaleGestureManager` で処理しているため、フリックの検出をライブラリに入れた（**5.1.0**）。`VideoPlayer` / `PlayerHost` に `onFlickVertical` / `onFlickHorizontal`（`Direction` を受け取る）と `flickThresholds` を追加。判定は View 版（`UtGestureInterpreter#onFling`）と同じ（移動量の大きい方の軸で、距離 100dp 超・速度 2000dp/秒 超）。View 版と違い、2 本指の操作と拡大中は検出しない（拡大中のドラッグはスクロールなので）。ダブルタップの既定動作（拡大のリセット）は入れなかった（ダブルタップを有効にするとタップの通知が遅れるため、使わないアプリの挙動が変わる）。
 
 ## リスクと対策
 

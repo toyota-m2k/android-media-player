@@ -22,12 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.toyota32k.lib.player.model.PlayerControllerModel
+import io.github.toyota32k.utils.gesture.Direction
 
 /**
  * プレーヤー画面 + コントロールパネル（View版 VideoPlayerView の Compose 版）
  *
  * - PlayerHost の下端に ControlPanel を重ねる（model.showControlPanel で表示切替）
  * - ControlPanel の音量ボタンで VolumePanel を表示し、パネル外のタップで閉じる
+ * - タップ・ダブルタップ・長押し・フリックの引数は PlayerHost に渡す（意味は PlayerHost を参照）
  */
 @Composable
 fun VideoPlayer(
@@ -43,6 +45,9 @@ fun VideoPlayer(
     onTap: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
     onDoubleTap: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
     onLongPress: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
+    onFlickVertical: ((Direction) -> Unit)? = null,
+    onFlickHorizontal: ((Direction) -> Unit)? = null,
+    flickThresholds: PlayerFlickThresholds = PlayerFlickDefaults.thresholds,
 ) {
     val showControlPanel by model.showControlPanel.collectAsStateWithLifecycle()
     val currentSource by model.playerModel.currentSource.collectAsStateWithLifecycle()
@@ -61,6 +66,9 @@ fun VideoPlayer(
             onTap = onTap,
             onDoubleTap = onDoubleTap,
             onLongPress = onLongPress,
+            onFlickVertical = onFlickVertical,
+            onFlickHorizontal = onFlickHorizontal,
+            flickThresholds = flickThresholds,
         )
         if (showVolumePanel) {
             // ガード：パネル外のタップで閉じる

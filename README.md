@@ -96,6 +96,30 @@ fun PlayerScreen(vm: PlayerViewModel) {
 
 再生するソースは `playerModel.setSource(IMediaSource)` で指定します。
 
+### ジェスチャー
+
+`VideoPlayer`（と `PlayerHost`）は、ピンチでの拡大と拡大中のドラッグを自分で処理します。それ以外の操作は、引数のコールバックで受け取ります（View 版で `UtScaleGestureManager` を使って書いていた処理に相当します）。
+
+| 引数 | 操作 |
+|---|---|
+| `onTap` / `onLongPress` | タップ、長押し |
+| `onDoubleTap` | ダブルタップ。指定すると、タップ（`onTap`）はダブルタップでないと分かるまで少し遅れて呼ばれる。拡大のリセットには `{ zoomState.reset() }` を渡す。 |
+| `onFlickVertical` / `onFlickHorizontal` | 縦・横のフリック。引数の `Direction`（android-utilities）は、`Start` が上／左、`End` が下／右。2 本指の操作と拡大中は検出しない。 |
+| `flickThresholds` | フリックとみなす距離と速度（既定値は View 版と同じ 100dp、2000dp/秒）。 |
+
+```kotlin
+val zoomState = rememberPlayerZoomState()
+VideoPlayer(
+    model = model,
+    zoomState = zoomState,
+    onTap = { model.playerModel.togglePlay() },
+    onDoubleTap = { zoomState.reset() },
+    onFlickVertical = { direction ->
+        model.setWindowMode(if (direction == Direction.End) WindowMode.FULLSCREEN else WindowMode.NORMAL)
+    },
+)
+```
+
 部品を組み合わせて画面を作ることもできます。
 
 | Composable | 内容 |
