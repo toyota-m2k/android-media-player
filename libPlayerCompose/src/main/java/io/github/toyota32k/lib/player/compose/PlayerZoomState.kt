@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import io.github.toyota32k.lib.player.model.VisibleAreaParams
-import kotlin.math.max
 
 /**
  * 動画・写真の拡大／スクロールの状態。
@@ -63,9 +62,14 @@ class PlayerZoomState(initialScale: Float = 1f, initialOffset: Offset = Offset.Z
 
     private fun clampOffset(o: Offset): Offset {
         // 拡大したコンテンツが表示領域より大きい方向だけスクロールできる（端が表示領域の内側に入らない）
-        val maxX = max(0f, (contentSize.width * scale - viewportSize.width) / 2f)
-        val maxY = max(0f, (contentSize.height * scale - viewportSize.height) / 2f)
-        return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+        // 表示領域にフィットさせたコンテンツは、浮動小数点の誤差で表示領域よりわずかに大きくなることがある（実測 6.1e-5px）。
+        // そのままだと拡大していないのにドラッグで offset が微小にずれて isZoomed が true になるので、1px 未満の余りは無視する。
+        fun limit(over: Float): Float = if (over < 1f) 0f else over / 2f
+        val maxX = limit(contentSize.width * scale - viewportSize.width)
+        val maxY = limit(contentSize.height * scale - viewportSize.height)
+        // + 0f で -0.0 を 0.0 にする。Offset の等価比較はビット比較なので、-0.0 が残ると Offset.Zero と一致せず、
+        // 拡大していないのに（上・左方向へドラッグしただけで）isZoomed が true になってしまう。
+        return Offset(o.x.coerceIn(-maxX, maxX) + 0f, o.y.coerceIn(-maxY, maxY) + 0f)
     }
 
     /**

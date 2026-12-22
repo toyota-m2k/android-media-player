@@ -86,12 +86,16 @@ fun PlayerHost(
         contentAlignment = contentAlignment,
     ) {
         val density = LocalDensity.current
-        val viewportW = constraints.maxWidth.toFloat()
-        val viewportH = constraints.maxHeight.toFloat()
+        // 制約が無制限のとき（LinearLayout の layout_weight で、ComposeView が高さ UNSPECIFIED で測られる場合など）は、
+        // 最小値を使う。無制限の値（Constraints.Infinity）からサイズを作ると、Constraints で表せずに例外になる。
+        val viewportW = (if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth).toFloat()
+        val viewportH = (if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight).toFloat()
 
         // 回転後の表示サイズが表示領域に収まるように、回転前のコンテンツのサイズを決める
         val vs = videoSize
-        val contentSize: Size = if (vs == null || vs.width <= 0 || vs.height <= 0) {
+        val contentSize: Size = if (viewportW <= 0f || viewportH <= 0f) {
+            Size.Zero
+        } else if (vs == null || vs.width <= 0 || vs.height <= 0) {
             // サイズが分からない間（写真の読み込み中など）は表示領域いっぱいにする
             Size(viewportW, viewportH)
         } else {

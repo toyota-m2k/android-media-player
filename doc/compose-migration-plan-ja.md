@@ -289,6 +289,13 @@ fun onPhotoRenderFailed()                       // → state=Error
 3. 利用側アプリを、規模の小さいものから順に Compose 版へ移す。
 4. すべての利用側が移行し終えたら、View 版モジュールを保守のみの扱いにする。
 
+### フェーズ 3 の経過（2026-12-22）
+
+- 利用側 3 アプリ（boodroid、android-media-editor、android-camera）の依存を 5.0.0 に上げた（座標の変更と import の追加のみ）。android-media-editor は 0.19.0 としてリリースした。
+- boodroid の MainActivity のプレーヤーを Compose 版（`VideoPlayer`）に置き換えた（`ComposeView` を既存のレイアウトに埋め込む形。ジェスチャーは従来の `UtScaleGestureManager` と同じ操作にした）。その過程で次の 2 件を修正し、**5.0.1** としてリリースした。
+  - `PlayerHost`：`LinearLayout` の `layout_weight` で、`ComposeView` が高さ無制限（UNSPECIFIED）で測られると、`Constraints` で表せないサイズになって例外が出ていた。無制限のときは最小値を使うようにした。
+  - `PlayerZoomState`：拡大していないのに、上・左方向にドラッグすると `isZoomed` が true になっていた（-0.0 が `Offset.Zero` と一致しない、フィット計算の誤差で 1px 未満の余りが出る、の 2 つが原因）。`clampOffset` で両方を吸収するようにした。
+
 ## リスクと対策
 
 | リスク | 対策 |
