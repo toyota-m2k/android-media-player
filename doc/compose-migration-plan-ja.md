@@ -226,7 +226,7 @@ fun onPhotoRenderFailed()                       // → state=Error
 ### 判断が必要な事項
 
 1. **画像ローダー（GIF アニメ用）。** **決定：当面は Compose 版だけ Coil 3 を使う**（`coil-compose`、`coil-gif`、`coil-network-okhttp`）。View 版は Glide のままにする。
-   - **追記：5.1.0 より後で、View 版も Coil 3 に移行し、Glide と `cacheHint` を廃止した。** 読み込み処理は core の `PhotoImageLoader` に共通化した。
+   - **追記：5.2.0 で、View 版も Coil 3 に移行し、Glide と `cacheHint` を廃止した。** 読み込み処理は core の `PhotoImageLoader` に共通化した。
    - minSdk 26 なので、GIF のデコーダーは API 28 以上で `AnimatedImageDecoder`、それ未満で `GifDecoder` を使い分ける。
    - `cacheHint` は `memoryCacheKey` / `diskCacheKey` に、OkHttp は `OkHttpNetworkFetcherFactory` に対応させる。
    - View 版を Coil に移して Glide を外すかどうかは、Compose 版で Coil の実績を積んでから別のマイナーバージョンで判断する。両方の UI を使うアプリには、その間 Glide と Coil の両方が入る。

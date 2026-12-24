@@ -73,7 +73,7 @@ import io.github.toyota32k.lib.player.model.associatePlayerView
 
 View 版の `attachPhotoView` はこの規約に沿って描画するので、View 版の UI を使っているだけなら変更は要りません。
 
-### Glide の廃止（5.1.0 より後）
+### Glide の廃止（5.2.0）
 
 View 版も Coil 3 に移行し、Glide への依存をなくしました。
 
