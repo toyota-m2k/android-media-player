@@ -69,9 +69,18 @@ import io.github.toyota32k.lib.player.model.associatePlayerView
 4.x では、モデル（`BasicPlayerModel`）が `ImageView` を参照して、写真を直接（または Glide で）描画していました。5.0 では、モデルは表示する内容を `photoContent` として公開し、描画は UI が行います。
 
 - `PhotoContent.Decoded(source, bitmap)`：デコード済みの Bitmap。モデルが参照を持つ。UI は表示している間、自分でも参照を持つ（`RefBitmapHolder` など）。
-- `PhotoContent.ToLoad(source, sizeOption, cacheHint)`：UI が画像ローダー（View 版は Glide、Compose 版は Coil 3）で読み込む。読み込めたら `onPhotoLoaded`、失敗したら `onPhotoLoadFailed` を呼ぶ。`onPhotoLoaded` に渡した Bitmap の参照はモデルに移る。
+- `PhotoContent.ToLoad(source, sizeOption)`：UI が画像ローダー（Coil 3。core の `PhotoImageLoader` を参照）で読み込む。読み込めたら `onPhotoLoaded`、失敗したら `onPhotoLoadFailed` を呼ぶ。`onPhotoLoaded` に渡した Bitmap の参照はモデルに移る。
 
 View 版の `attachPhotoView` はこの規約に沿って描画するので、View 版の UI を使っているだけなら変更は要りません。
+
+### Glide の廃止（5.1.0 より後）
+
+View 版も Coil 3 に移行し、Glide への依存をなくしました。
+
+- `IBitmapInfo.cacheHint` と `PhotoContent.ToLoad.cacheHint` は廃止しました。uri をキーにしたキャッシュを使わず、毎回読み込むようにしたため、同じ uri のまま画像を編集しても、古い画像が表示されることはありません。
+- `BitmapInfo.useGlide`、`useGlide(file)`、`useGlide(uri)`、`useGlideWithCustomHint(hint)` は非推奨です（引数は無視されます）。`BitmapInfo.useDefaultLoader` に置き換えてください。
+- `attachPhotoView` を直接呼んでいて、独自の `OkHttpClient` で写真を読み込む場合は、2 番目の引数に `PlayerControllerModel.okHttpClient` を渡してください（`VideoPlayerView` / `ExoPlayerHost` を使っていれば不要）。
+- アプリ側で Glide を使っている場合は、アプリの依存に Glide を直接追加してください。
 
 ## Compose 版を使う場合
 

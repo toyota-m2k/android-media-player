@@ -20,6 +20,7 @@ import io.github.toyota32k.utils.IDisposable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import okhttp3.OkHttpClient
 
 /**
  * PlayerView に（現在の）Player を関連付ける
@@ -54,7 +55,9 @@ fun IPlayerModel.associateNotificationManager(manager: PlayerNotificationManager
 /**
  * 写真ビューア用の ImageView を関連付ける
  * photoContent を購読して ImageView に描画する。不要になったら、戻り値を dispose すること。
+ * @param okHttpClient  サーバー上の写真の読み込みに使う OkHttpClient（PlayerControllerModel#okHttpClient）
  */
-fun IPlayerModel.attachPhotoView(photoView: ImageView): IDisposable {
-    return PhotoViewRenderer(this, photoView)
+@JvmOverloads
+fun IPlayerModel.attachPhotoView(photoView: ImageView, okHttpClient: OkHttpClient? = null): IDisposable {
+    return PhotoViewRenderer(this, photoView, okHttpClient)
 }

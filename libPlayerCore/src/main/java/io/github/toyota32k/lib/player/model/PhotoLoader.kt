@@ -27,20 +27,6 @@ fun interface IPhotoLoader {
     }
 }
 
-///**
-// * 標準的なPhotoLoader 実装
-// */
-//open class StandardPhotoLoader(protected val loader: (suspend (IMediaSource) -> RefBitmap?)?=null) : IPhotoLoader {
-//    override suspend fun loadBitmap(src: IMediaSource): IBitmapInfo? {
-//        if (loader==null) {
-//            return BitmapInfo.useGlide(src.uri)
-//        } else {
-//            val bitmap = loader.invoke(src) ?: return BitmapInfo.useGlide(src.uri)
-//            return BitmapInfo.withBitmap(bitmap)
-//        }
-//    }
-//}
-
 interface IHttpStreamProvider {
     suspend fun <T> withStream(uri: String, fn: suspend (InputStream) -> T?):T?
     fun cancel()
@@ -78,7 +64,7 @@ object DefaultHttpStreamProvider: IHttpStreamProvider {
 
 /**
  * 標準的なPhotoLoader 実装
- * gifのみGlideに展開させ、それ以外は自力で展開する。
+ * gifのみUI側の既定のローダー（Coil）に展開させ、それ以外は自力で展開する。
  * この動作を変更する場合は、IPhotoLoader を独自実装してもよいが、decoder関数（プロパティ）でカスタマイズ可能。
  */
 open class StandardPhotoLoader(val httpStreamProvider: IHttpStreamProvider?=null, val decoder: (suspend (IMediaSource) -> IBitmapInfo?)?=null) : IPhotoLoader {
@@ -87,14 +73,14 @@ open class StandardPhotoLoader(val httpStreamProvider: IHttpStreamProvider?=null
             // カスタムローダーが定義されていれば試行する。
             val bitmapInfo = decoder.invoke(src)
             if (bitmapInfo!=null) {
-                // bitmapInfo が null でなければ、エラーでも Glideには流さない
+                // bitmapInfo が null でなければ、エラーでも既定のローダーには流さない
                 return bitmapInfo
             }
             // カスタムローダーが nullを返せば、loader==null だったものとして、標準のフローに fallback
         }
         if (src.type=="gif") {
-            // GIFはGlideで処理
-            return BitmapInfo.useGlide(src.uri)
+            // GIF（アニメーションGIF）は既定のローダーで処理
+            return BitmapInfo.useDefaultLoader
         }
         if (src.uri.startsWith("http")) {
             // http filie

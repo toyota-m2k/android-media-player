@@ -63,9 +63,7 @@ dependencies {
 
     implementation(libs.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
-    implementation(libs.glide)
     implementation(libs.okhttp)
-    implementation(libs.okhttp3.integration)
 
     implementation(libs.android.logger)
     implementation(libs.android.utilities)

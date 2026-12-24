@@ -59,6 +59,10 @@ dependencies {
     // Builder#customOkHttpClient() が OkHttpClient を受け取るため api
     api(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    // 写真の読み込み。PhotoImageLoader が ImageLoader / ImageRequest を公開するため api
+    api(libs.coil.core)
+    implementation(libs.coil.gif)
+    implementation(libs.coil.network.okhttp)
 
     implementation(libs.android.logger)
     // RefBitmap, IDisposable などを公開 API で使用しているため api

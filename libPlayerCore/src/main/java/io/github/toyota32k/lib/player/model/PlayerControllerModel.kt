@@ -55,8 +55,7 @@ open class PlayerControllerModel(
     var snapshotSource: SnapshotSource,
     val magnifySliderHandler:(suspend (RangedPlayModel?,duration:Long)->RangedPlayModel?)?,
     /**
-     * 写真の読み込み（View版は Glide）に使う OkHttpClient（Builder#customOkHttpClient で指定）。
-     * UI 側の画像ローダーに登録して使う。
+     * 写真の読み込み（PhotoImageLoader）に使う OkHttpClient（Builder#customOkHttpClient で指定）。
      */
     val okHttpClient: OkHttpClient? = null,
 ) : Closeable, IUtPropOwner {
@@ -111,7 +110,7 @@ open class PlayerControllerModel(
         private var mSnapshotSourceSelectable: Boolean = true
         private var mMagnifySliderHandler:(suspend (RangedPlayModel?, duration:Long)->RangedPlayModel?)? = null
         private var mDataSourceFactory: DataSource.Factory? = null  // for ExoPlayer
-        private var mOkHttpClient: OkHttpClient? = null // for Glide
+        private var mOkHttpClient: OkHttpClient? = null // for PhotoImageLoader
         private var mItemErrorRecoveringHandler: (suspend (Throwable, IMediaSource)->IMediaSource?)? = null
 
         fun applicationContext(context:Context): Builder {
@@ -215,7 +214,7 @@ open class PlayerControllerModel(
         fun customPhotoLoader(loader:suspend (IMediaSource)-> RefBitmap?):Builder = apply {
             mCustomPhotoLoader = object: IPhotoLoader {
                 override suspend fun loadBitmap(src: IMediaSource): IBitmapInfo {
-                    val bitmap = loader(src) ?: return BitmapInfo.useGlide
+                    val bitmap = loader(src) ?: return BitmapInfo.useDefaultLoader
                     return BitmapInfo.withBitmap(bitmap)
                 }
             }
@@ -268,7 +267,6 @@ open class PlayerControllerModel(
         @OptIn(UnstableApi::class)
         fun build():PlayerControllerModel {
             val context = mContext?.applicationContext ?: UtLib.applicationContext
-            // mOkHttpClient の画像ローダー（Glide）への登録は、UI 側（View版: PhotoViewRenderer）で行う。
             val playerModel = when {
                 mSupportChapter && mPlaylist!=null -> PlaylistChapterPlayerModel(context, coroutineScope, mPlaylist!!, mAutoPlay, mContinuousPlay, mCustomPhotoLoader, mHideChapterViewIfEmpty, mPhotoViewerOption, mDataSourceFactory)
                 mSupportChapter -> ChapterPlayerModel(context, coroutineScope, mHideChapterViewIfEmpty, mAutoPlay, mCustomPhotoLoader, mPhotoViewerOption, mDataSourceFactory)
@@ -447,13 +445,6 @@ open class PlayerControllerModel(
         if (!src.isPhoto) return null
         if (playerModel.currentSource.value != src) return null
         return playerModel.shownBitmap.value
-//        return withContext(Dispatchers.IO) {
-//            Glide.with(context)
-//                .asBitmap() // Bitmapとしてロードすることを明示
-//                .load(src.uri)
-//                .submit()
-//                .get()
-//        }
     }
     private suspend fun bitmapFromExoPlayer():Bitmap? {
         return exoPlayerSnapshotSource?.takeScreenshot()

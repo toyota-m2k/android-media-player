@@ -60,10 +60,8 @@ dependencies {
 
     implementation(libs.media3.ui.compose)
 
-    // 写真表示（PhotoContent.ToLoad）。当面は Compose 版だけ Coil 3 を使う（View 版は Glide のまま）
+    // 写真表示（PhotoContent.ToLoad）
     implementation(libs.coil.compose)
-    implementation(libs.coil.gif)
-    implementation(libs.coil.network.okhttp)
 
     implementation(libs.android.logger)
 }

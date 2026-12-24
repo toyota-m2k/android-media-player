@@ -355,11 +355,10 @@ open class BasicPlayerModel(
             return
         }
 
-        // UI 側の既定のローダー（View版は Glide）で読み込んでもらう。
+        // UI 側の既定のローダー（Coil）で読み込んでもらう。
         // 結果は onPhotoLoaded / onPhotoLoadFailed で通知される。
-        // Glide の使い方（GIFアニメ専用にしている理由、placeholder を使わない理由など）は、View版の PhotoViewRenderer を参照。
         shownBitmap.value = null
-        photoContent.mutable.value = PhotoContent.ToLoad(src, photoSizeOption, info.cacheHint)
+        photoContent.mutable.value = PhotoContent.ToLoad(src, photoSizeOption)
     }
 
     /**

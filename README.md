@@ -143,8 +143,7 @@ VideoPlayer(
 View-ViewModelバインディング用ライブラリ（View 版のみ）
 - [android-viewex](https://github.com/toyota-m2k/android-viewex)<br>
 .NETのViewbox相当のViewなど、汎用的ビューを入れていくライブラリ（View 版のみ）
-- [Coil 3](https://coil-kt.github.io/coil/)（Compose 版のみ。写真と GIF アニメの読み込み）
-- [Glide](https://github.com/bumptech/glide)（View 版のみ。写真と GIF アニメの読み込み）
+- [Coil 3](https://coil-kt.github.io/coil/)（全モジュール。写真と GIF アニメの読み込み）
 
 ## サンプルプログラム
 [android-camera](https://github.com/toyota-m2k/android-camera) の `secureCamera` アプリで利用しています。

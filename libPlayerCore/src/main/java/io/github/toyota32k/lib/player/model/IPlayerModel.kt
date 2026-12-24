@@ -97,7 +97,7 @@ interface IPlayerModel : AutoCloseable {
 
     /**
      * 表示すべき写真の内容
-     * UI はこれを購読して描画する。描画方法は UI 側の責務（View版は ImageView + Glide）。
+     * UI はこれを購読して描画する。描画方法は UI 側の責務（View版は ImageView、Compose版は PlayerPhotoView）。
      * View版の attachPhotoView(ImageView) は、:libPlayer の拡張関数として提供している。
      */
     val photoContent: StateFlow<PhotoContent>

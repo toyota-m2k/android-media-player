@@ -170,8 +170,7 @@ class ExoPlayerHost @JvmOverloads constructor(context: Context, attrs: Attribute
             }
             .conditionalAdd( model.playerModel.isPhotoViewerEnabled ) {
                 // 以前は IDisposable を破棄していなかったが、現在は photoContent を購読するため binder で dispose する
-                PhotoViewRenderer.registerOkHttpClient(context, model.okHttpClient)
-                model.playerModel.attachPhotoView(photoView)
+                model.playerModel.attachPhotoView(photoView, model.okHttpClient)
             }
         combine(playerModel.videoSize, playerModel.rotation, rootViewSize, this::updateLayout).launchIn(scope)
     }

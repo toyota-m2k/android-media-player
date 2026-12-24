@@ -24,12 +24,11 @@ sealed interface PhotoContent {
     class Decoded(val source: IMediaSource, val bitmap: RefBitmap) : PhotoContent
 
     /**
-     * IPhotoLoader が Bitmap を返さなかった（BitmapInfo.useGlide など）。
-     * UI 側の既定のローダー（View版は Glide）で source.uri から読み込み、
+     * IPhotoLoader が Bitmap を返さなかった（BitmapInfo.useDefaultLoader）。
+     * UI 側の既定のローダー（Coil。PhotoImageLoader を参照）で source.uri から読み込み、
      * 結果を IPlayerModel#onPhotoLoaded / onPhotoLoadFailed で通知すること。
      *
      * @param sizeOption    読み込むサイズの指定（FitToImageView は描画先のサイズを使う）
-     * @param cacheHint     IBitmapInfo#cacheHint（キャッシュのキーに使う。null なら指定しない）
      */
-    class ToLoad(val source: IMediaSource, val sizeOption: PhotoSizeOption, val cacheHint: Any?) : PhotoContent
+    class ToLoad(val source: IMediaSource, val sizeOption: PhotoSizeOption) : PhotoContent
 }

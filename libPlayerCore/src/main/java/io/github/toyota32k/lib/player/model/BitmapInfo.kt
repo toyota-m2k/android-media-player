@@ -1,33 +1,17 @@
 package io.github.toyota32k.lib.player.model
 
-import androidx.core.net.toUri
-import io.github.toyota32k.lib.player.model.BasicPlayerModel.Companion.logger
-import io.github.toyota32k.utils.android.IUtFile
 import io.github.toyota32k.utils.android.RefBitmap
-import io.github.toyota32k.utils.android.toUtFile
 import java.io.File
-import java.io.FileInputStream
-import java.security.MessageDigest
 
 /**
  * IPhotoLoader#loadBitmap の戻り値のインターフェース
- * 画像を編集しても、Glideのキャッシュにより、同一とみなされ、Bitmapが更新されない問題を回避するため、
- * cacheHintを持てるようにしたi/f
- * 最新の実装では、できるだけ Glide を使わないようにしたので、単に、IPhotoLoader#loadBitmap からエラーを伝達するためのi/fになり下がっている。
  */
 interface IBitmapInfo {
     /**
      * ロードしたビットマップ
-     * このフィールドがnullなら、デフォルトのローダー（Glide）が使用される。
+     * このフィールドがnullなら、UI 側の既定のローダー（Coil）で IMediaSource#uri から読み込む。
      */
     val bitmap: RefBitmap?
-
-    /**
-     * bitmapフィールドがnullの場合に、Glide のキャッシュ制御用のsignature（ハッシュ文字列など）を返す。
-     * signatureは指定しない（Glide表儒yンのuriによるキャッシュを利用）場合は null で可。
-     * bitmap フィールドに有効な RefBitmap が与えられた場合は、このフィールドは無視されます。
-     */
-    val cacheHint: Any?
 
     /**
      * Errorとして扱うかどうか
@@ -38,80 +22,42 @@ interface IBitmapInfo {
 /**
  * IBitmapInfo の実装クラス
  */
-class BitmapInfo private constructor(override val bitmap: RefBitmap?, override val cacheHint: Any?, override val error:Boolean=false) : IBitmapInfo {
+class BitmapInfo private constructor(override val bitmap: RefBitmap?, override val error:Boolean=false) : IBitmapInfo {
     companion object {
         /**
-         * 標準のGlideローダーを使用する（cacheHintを使用しない）。
-         * IPhotoLoader を PlayerModel にセットしなかった場合のデフォルトの動作。
+         * UI 側の既定のローダー（Coil）に読み込みを任せる。
+         * キャッシュは使わず毎回読み込むので、同じ uri のまま画像の内容が変わっても、古い画像が表示されることはない。
          */
-        val useGlide: IBitmapInfo by lazy { BitmapInfo(null, null) }
+        val useDefaultLoader: IBitmapInfo by lazy { BitmapInfo(null) }
 
         /**
          * エラー用 BitmapInfo（画面上に "ERROR" を表示する
          * エラー表示を行わないばあいは、IBitmapInfo として null を返す。
          */
-        val asError: IBitmapInfo by lazy { BitmapInfo(null,null,true) }
-
-
-        /**
-         * カスタムなcacheHintとともに、Glide ローダーを使用する。
-         */
-        fun useGlideWithCustomHint(cacheHint: Any?): IBitmapInfo = BitmapInfo(null, cacheHint)
+        val asError: IBitmapInfo by lazy { BitmapInfo(null,true) }
 
         /**
-         * fileのsha1ハッシュを cacheHintにして Glide ローダーを使用する。
+         * 自力でロードしたビットマップをセット
          */
-        fun useGlide(file: File): IBitmapInfo = BitmapInfo(null, sha1OfFile(file))
+        fun withBitmap(bitmap: RefBitmap): IBitmapInfo = BitmapInfo(bitmap)
 
-        /**
-         * uriのsha1ハッシュを cacheHintにして Glide ローダーを使用する。
-         * file: スキーマの uri に限る。
-         */
-        fun useGlide(uri: String): IBitmapInfo = BitmapInfo(null, sha1OfFile(uri))
+        // region 旧名（Glide を使っていた頃の API）。キャッシュを使わなくなったので、引数は無視する。
 
-        /**
-         * Glideを使わず自力でロードしたビットマップをセット
-         */
-        fun withBitmap(bitmap: RefBitmap): IBitmapInfo = BitmapInfo(bitmap, null)
+        @Deprecated("Glide is no longer used.", ReplaceWith("useDefaultLoader"))
+        val useGlide: IBitmapInfo get() = useDefaultLoader
 
-        // region HASH utilities
+        @Suppress("unused", "UNUSED_PARAMETER")
+        @Deprecated("Glide is no longer used. The hint is ignored.", ReplaceWith("useDefaultLoader"))
+        fun useGlideWithCustomHint(cacheHint: Any?): IBitmapInfo = useDefaultLoader
 
-        private fun sha1OfStream(stream: FileInputStream): String? {
-            return try {
-                val buffer = ByteArray(1024 * 8)
-                val digest = MessageDigest.getInstance("SHA-1")
-                var read = stream.read(buffer)
-                while (read > 0) {
-                    digest.update(buffer, 0, read)
-                    read = stream.read(buffer)
-                }
-                digest.digest().joinToString("") { "%02x".format(it) }
-            } catch (e:Throwable) {
-                logger.error(e)
-                null
-            }
-        }
+        @Suppress("unused", "UNUSED_PARAMETER")
+        @Deprecated("Glide is no longer used. The file is ignored.", ReplaceWith("useDefaultLoader"))
+        fun useGlide(file: File): IBitmapInfo = useDefaultLoader
 
-        private fun sha1OfFile(utFile: IUtFile): String? {
-            return try {
-                utFile.fileInputStream { stream->
-                    sha1OfStream(stream)
-                }
-            } catch (e:Throwable) {
-                logger.error(e)
-                null
-            }
-        }
-
-        private fun sha1OfFile(uri: String): String? {
-            return sha1OfFile(uri.toUri().toUtFile())
-        }
-
-        private fun sha1OfFile(file: File): String? {
-            return sha1OfFile(file.toUtFile())
-        }
+        @Suppress("unused", "UNUSED_PARAMETER")
+        @Deprecated("Glide is no longer used. The uri is ignored.", ReplaceWith("useDefaultLoader"))
+        fun useGlide(uri: String): IBitmapInfo = useDefaultLoader
 
         // endregion
     }
 }
-
