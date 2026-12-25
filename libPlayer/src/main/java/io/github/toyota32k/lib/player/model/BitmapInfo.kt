@@ -104,6 +104,9 @@ class BitmapInfo private constructor(override val bitmap: RefBitmap?, override v
         }
 
         private fun sha1OfFile(uri: String): String? {
+            if (uri.startsWith("http")) {
+                return uri;
+            }
             return sha1OfFile(uri.toUri().toUtFile())
         }
 
